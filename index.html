@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DHT11 Live Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 15px; }
+    h1 { text-align:center; }
+    .card { background:#f7f7f7; padding:20px; border-radius:8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .row { display:flex; justify-content:space-between; margin:12px 0; }
+    .big { font-size:2.2rem; font-weight:700; }
+    .small { color:#555; }
+    #log { height:200px; overflow:auto; background:#111; color:#0f0; padding:10px; border-radius:6px; font-family:monospace; font-size:13px; }
+  </style>
+</head>
+<body>
+  <h1>🌡️ DHT11 Live Dashboard</h1>
+  <div class="card">
+    <div class="row">
+      <div>
+        <div class="small">Temperature</div>
+        <div id="temp" class="big">-- °C</div>
+      </div>
+      <div>
+        <div class="small">Humidity</div>
+        <div id="hum" class="big">-- %</div>
+      </div>
+    </div>
+
+    <div style="margin-top:18px;">
+      <button id="clearBtn">Clear Log</button>
+    </div>
+
+    <h3 style="margin-top:18px;">Live Log</h3>
+    <div id="log">Connecting...</div>
+  </div>
+
+<script>
+  // Change to your server IP if not running in same machine
+  const WS_URL = "ws://192.168.56.1:5000/";
+  const logEl = document.getElementById("log");
+  const tempEl = document.getElementById("temp");
+  const humEl = document.getElementById("hum");
+  const clearBtn = document.getElementById("clearBtn");
+
+  let socket;
+  function appendLog(msg){
+    const t = new Date().toLocaleTimeString();
+    logEl.innerText = `[${t}] ${msg}\n` + logEl.innerText;
+  }
+
+  function connect() {
+    socket = new WebSocket(WS_URL);
+    socket.onopen = () => {
+      appendLog("WebSocket connected to " + WS_URL);
+    };
+    socket.onmessage = (evt) => {
+      const data = evt.data;
+      appendLog("Received: " + data);
+      const parts = data.split(",");
+      if (parts.length >= 2) {
+        tempEl.innerText = parts[0] + " °C";
+        humEl.innerText = parts[1] + " %";
+      }
+    };
+    socket.onclose = () => {
+      appendLog("WebSocket closed — retrying in 3s");
+      setTimeout(connect, 3000);
+    };
+    socket.onerror = (e) => {
+      appendLog("WebSocket error");
+      socket.close();
+    };
+  }
+
+  clearBtn.addEventListener("click", ()=> logEl.innerText = "");
+  connect();
+</script>
+</body>
+</html>
